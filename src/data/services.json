@@ -1,0 +1,13 @@
+[
+  {
+    "serviceId": "1201",
+    "platform": "instagram",
+    "category": "followers",
+    "name": "Instagram Followers (Global Standard)",
+    "retailNgnPer1k": 1500,
+    "wholesaleUsd": 0.30,
+    "min": 50,
+    "max": 10000,
+    "tier": "standard"
+  }
+]
