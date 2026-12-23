@@ -4,13 +4,41 @@ import {
   signInWithGoogle,
   sendVerificationEmail,
 } from "../services/authService";
+
 import { validateWorkEmail } from "../utils/emailValidation";
 
 const AIRBNB_RED = "#FF385C";
 
+function trackRegistration(method = "email") {
+  const GA_ID = import.meta.env.VITE_GA4_MEASUREMENT_ID;
+  const CONSENT_KEY = "zufom_cookie_consent_v1";
+
+  if (!GA_ID || typeof window.gtag !== "function") return;
+
+  try {
+    const saved = localStorage.getItem(CONSENT_KEY);
+    if (!saved) return;
+
+    const consent = JSON.parse(saved);
+
+    if (
+      consent.version !== 1 ||
+      consent.preferences?.analytics !== true
+    ) {
+      return;
+    }
+
+    window.gtag("event", "sign_up", {
+      method,
+    });
+  } catch (error) {
+    console.error("Registration analytics error:", error);
+  }
+}
+
 export default function Register() {
   const [form, setForm] = useState({
-    accountType: "individual", // "individual" | "business"
+    accountType: "individual",
     fullName: "",
     companyName: "",
     email: "",
@@ -85,6 +113,8 @@ export default function Register() {
         password: form.password,
       });
 
+      trackRegistration("email");
+
       await sendVerificationEmail();
       window.location.href = "/verify-email";
     } catch (err) {
@@ -114,6 +144,9 @@ export default function Register() {
 
     try {
       await signInWithGoogle();
+
+      trackRegistration("google");
+
       window.location.href = "/dashboard";
     } catch (err) {
       console.error(err);
@@ -133,7 +166,6 @@ export default function Register() {
   return (
     <main className="min-h-screen bg-gray-50 flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
-        {/* Logo */}
         <div className="text-center mb-10">
           <a
             href="/"
@@ -149,11 +181,11 @@ export default function Register() {
           </a>
         </div>
 
-        {/* Card */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
           <h1 className="text-2xl font-bold text-gray-900 text-center">
             Create your account
           </h1>
+
           <p className="mt-2 text-center text-gray-600 text-sm">
             Join TryGrowth and start promoting your content
           </p>
@@ -164,7 +196,6 @@ export default function Register() {
             </div>
           )}
 
-          {/* Google Button */}
           <button
             type="button"
             onClick={handleGoogleSignIn}
@@ -189,29 +220,30 @@ export default function Register() {
                 fill="#EA4335"
               />
             </svg>
+
             {googleLoading ? "Connecting..." : "Continue with Google"}
           </button>
 
-          {/* Divider */}
           <div className="relative my-8">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-gray-200" />
             </div>
+
             <div className="relative flex justify-center text-sm">
               <span className="bg-white px-4 text-gray-500">or</span>
             </div>
           </div>
 
-          {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Account Type Toggle */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">
                 Account type
               </label>
+
               <div className="grid grid-cols-2 gap-3">
                 {["individual", "business"].map((type) => {
                   const active = form.accountType === type;
+
                   return (
                     <button
                       key={type}
@@ -222,13 +254,16 @@ export default function Register() {
                           ? "border-transparent text-white"
                           : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
                       }`}
-                      style={active ? { backgroundColor: AIRBNB_RED } : undefined}
+                      style={
+                        active ? { backgroundColor: AIRBNB_RED } : undefined
+                      }
                     >
                       {type === "individual" ? "Individual" : "Business"}
                     </button>
                   );
                 })}
               </div>
+
               {form.accountType === "business" && (
                 <p className="mt-1.5 text-xs text-gray-500">
                   Use your company domain email (no Gmail, Yahoo, Outlook, etc.).
@@ -241,6 +276,7 @@ export default function Register() {
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
                   Company name
                 </label>
+
                 <input
                   name="companyName"
                   type="text"
@@ -257,6 +293,7 @@ export default function Register() {
               <label className="block text-sm font-medium text-gray-700 mb-1.5">
                 Full name
               </label>
+
               <input
                 name="fullName"
                 type="text"
@@ -274,6 +311,7 @@ export default function Register() {
                   ? "Work email address"
                   : "Email address"}
               </label>
+
               <input
                 name="email"
                 type="email"
@@ -293,6 +331,7 @@ export default function Register() {
               <label className="block text-sm font-medium text-gray-700 mb-1.5">
                 Password
               </label>
+
               <div className="relative">
                 <input
                   name="password"
@@ -303,6 +342,7 @@ export default function Register() {
                   className="w-full rounded-xl border border-gray-300 px-4 py-3 pr-12 text-sm outline-none focus:ring-2"
                   required
                 />
+
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
@@ -322,6 +362,29 @@ export default function Register() {
               {loading ? "Creating account..." : "Create account"}
             </button>
           </form>
+
+          <p className="mt-6 text-center text-xs leading-6 text-gray-500">
+            By creating an account, you agree to our{" "}
+            <a
+              href="/terms-of-use.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold hover:underline"
+              style={{ color: AIRBNB_RED }}
+            >
+              Terms of Use
+            </a>{" "}
+            and acknowledge our{" "}
+            <a
+              href="/privacy-policy.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold hover:underline"
+              style={{ color: AIRBNB_RED }}
+            >
+              Privacy Policy
+            </a>.
+          </p>
 
           <p className="mt-8 text-center text-sm text-gray-600">
             Already have an account?{" "}
@@ -347,4 +410,4 @@ export default function Register() {
       </div>
     </main>
   );
-}scroll
+}

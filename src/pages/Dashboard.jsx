@@ -273,53 +273,82 @@ export default function Dashboard() {
     return () => unsubscribe();
   }, []);
 
-  useEffect(() => {
-    if (!user) return undefined;
+ useEffect(() => {
+  if (!user) return undefined;
 
-    const unsubscribeWallet = subscribeToWallet(
-      user.uid,
-      setBalance,
-      (err) => {
-        console.error(err);
-        setDataError("Live balance is unavailable right now.");
-      }
-    );
+  const unsubscribeWallet = subscribeToWallet(
+    user.uid,
+    setBalance,
+    (err) => {
+      console.error(err);
+      setDataError("Live balance is unavailable right now.");
+    }
+  );
 
-    const unsubscribeOrders = subscribeToOrders(
-      user.uid,
-      (list) => {
-        setOrders(list);
-        setOrdersLoading(false);
-      },
-      (err) => {
-        console.error(err);
-        setOrdersLoading(false);
-      }
-    );
+  const unsubscribeOrders = subscribeToOrders(
+    user.uid,
+    (list) => {
+      setOrders(list);
+      setOrdersLoading(false);
+    },
+    (err) => {
+      console.error(err);
+      setOrdersLoading(false);
+    },
+    (order) => {
+      try {
+        const saved = localStorage.getItem("zufom_cookie_consent_v1");
 
-    const unsubscribeNotifications = subscribeToNotifications(
-      user.uid,
-      (list) => {
-        if (notifsReady.current) {
-          const fresh = list.find(
-            (n) => !n.read && !seenNotifIds.current.has(n.id)
-          );
-          if (fresh) setToast(fresh);
+        if (!saved) return;
+
+        const consent = JSON.parse(saved);
+
+        if (
+          consent.version !== 1 ||
+          consent.preferences?.analytics !== true
+        ) {
+          return;
         }
 
-        list.forEach((n) => seenNotifIds.current.add(n.id));
-        notifsReady.current = true;
-        setNotifications(list);
-      },
-      (err) => console.error(err)
-    );
+        if (typeof window.gtag !== "function") return;
 
-    return () => {
-      unsubscribeWallet();
-      unsubscribeOrders();
-      unsubscribeNotifications();
-    };
-  }, [user]);
+        window.gtag("event", "order_completed", {
+          transaction_id: order.id,
+          value: Number(order.amount || 0),
+          currency: "NGN",
+          service_name: order.serviceName || "Unknown service",
+          platform_name: order.platformName || "Unknown platform",
+        });
+      } catch (error) {
+        console.error("Order analytics error:", error);
+      }
+    }
+  );
+
+  const unsubscribeNotifications = subscribeToNotifications(
+    user.uid,
+    (list) => {
+      if (notifsReady.current) {
+        const fresh = list.find(
+          (n) => !n.read && !seenNotifIds.current.has(n.id)
+        );
+
+        if (fresh) setToast(fresh);
+      }
+
+      list.forEach((n) => seenNotifIds.current.add(n.id));
+      notifsReady.current = true;
+      setNotifications(list);
+    },
+    (err) => console.error(err)
+  );
+
+  return () => {
+    unsubscribeWallet();
+    unsubscribeOrders();
+    unsubscribeNotifications();
+  };
+}, [user]);
 
   useEffect(() => {
     if (!toast) return undefined;

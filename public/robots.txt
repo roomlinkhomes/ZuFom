@@ -1,0 +1,10 @@
+﻿User-agent: *
+Allow: /
+
+Disallow: /wallet
+Disallow: /orders
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /admin
+
+Sitemap: https://zufom.com/sitemap.xml

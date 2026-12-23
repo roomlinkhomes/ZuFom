@@ -44,11 +44,10 @@ export default function Login() {
 
       if (!user.emailVerified) {
         window.location.replace("/verify-email");
-        return; // keep LogoLoader visible
+        return;
       }
 
       window.location.replace("/dashboard");
-      // do NOT setLoading(false) — page is leaving
     } catch (err) {
       console.error(err);
 
@@ -68,7 +67,7 @@ export default function Login() {
           setError("Unable to sign in. Please try again.");
       }
 
-      setLoading(false); // only hide logo on failure
+      setLoading(false);
     }
   }
 
@@ -86,7 +85,6 @@ export default function Login() {
       }
 
       window.location.replace("/dashboard");
-      // do NOT setGoogleLoading(false)
     } catch (err) {
       console.error(err);
 
@@ -106,7 +104,7 @@ export default function Login() {
           setError("Unable to sign in with Google. Please try again.");
       }
 
-      setGoogleLoading(false); // only hide logo on failure
+      setGoogleLoading(false);
     }
   }
 
@@ -140,6 +138,7 @@ export default function Login() {
           <h1 className="text-2xl font-bold text-gray-900 text-center">
             Log in
           </h1>
+
           <p className="mt-2 text-center text-gray-600 text-sm">
             Sign in to manage your promotions and orders
           </p>
@@ -175,6 +174,7 @@ export default function Login() {
                 fill="#EA4335"
               />
             </svg>
+
             Continue with Google
           </button>
 
@@ -183,6 +183,7 @@ export default function Login() {
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-gray-200" />
             </div>
+
             <div className="relative flex justify-center text-sm">
               <span className="bg-white px-4 text-gray-500">or</span>
             </div>
@@ -197,6 +198,7 @@ export default function Login() {
               >
                 Email address
               </label>
+
               <input
                 id="email"
                 name="email"
@@ -218,6 +220,7 @@ export default function Login() {
                 >
                   Password
                 </label>
+
                 <a
                   href="/reset-password"
                   className="text-sm font-medium hover:opacity-80"
@@ -239,6 +242,7 @@ export default function Login() {
                   className="w-full rounded-xl border border-gray-300 px-4 py-3 pr-12 text-sm outline-none focus:ring-2"
                   required
                 />
+
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
@@ -269,6 +273,29 @@ export default function Login() {
               Create one
             </a>
           </p>
+
+          {/* Privacy Policy and Terms of Use */}
+          <div className="mt-6 border-t border-gray-100 pt-5 text-center text-xs text-gray-500">
+            <a
+              href="/privacy-policy.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:underline hover:text-gray-700"
+            >
+              Privacy Policy
+            </a>
+
+            <span className="mx-2 text-gray-300">|</span>
+
+            <a
+              href="/terms-of-use.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:underline hover:text-gray-700"
+            >
+              Terms of Use
+            </a>
+          </div>
         </div>
 
         <p className="mt-8 text-center text-sm text-gray-500">

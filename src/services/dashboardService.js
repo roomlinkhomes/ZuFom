@@ -1,13 +1,11 @@
+
 // src/services/dashboardService.js
 //
-// Assumes ../firebase exports `db` (getFirestore instance) and `auth`.
-// Firestore shape used here:
-//   users/{uid}   -> { email, balance, createdAt, updatedAt }
-//   users/{uid}/notifications/{id}
-//                 -> { type, title, message, read, createdAt }  (written by the server)
-//   orders/{id}   -> { uid, platformId, platformName, serviceId, serviceName,
-//                      link, quantity, unit, amount, status, delivered, createdAt }
-//   services/{id} -> synced from JAP (serviceId, name, category, retailNgnPer1k, min, max, ...)
+// Firestore structure:
+// users/{uid}
+// users/{uid}/notifications/{id}
+// orders/{id}
+// services/{id}
 
 import {
   collection,
@@ -24,6 +22,7 @@ import {
   where,
   writeBatch,
 } from "firebase/firestore";
+
 import { db } from "../firebase";
 
 export const ORDER_STATUS = {
@@ -40,7 +39,8 @@ const ACTIVE_STATUSES = [
   ORDER_STATUS.RUNNING,
 ];
 
-export const isActiveStatus = (status) => ACTIVE_STATUSES.includes(status);
+export const isActiveStatus = (status) =>
+  ACTIVE_STATUSES.includes(status);
 
 /** Creates the wallet document the first time a user lands on the dashboard. */
 export async function ensureUserDocument(user) {
@@ -69,20 +69,73 @@ export function subscribeToWallet(uid, onChange, onError) {
 }
 
 /**
- * Live orders for this user. Sorted in memory on purpose — a where + orderBy
- * query would need a composite index before it returns anything.
+ * Live orders for this user.
+ *
+ * onCompleted is optional. It runs when an existing order changes
+ * from a non-completed status to completed.
+ *
+ * The initial snapshot is deliberately excluded so existing completed
+ * orders are not counted as new completions.
  */
-export function subscribeToOrders(uid, onChange, onError) {
-  const q = query(collection(db, "orders"), where("uid", "==", uid));
+export function subscribeToOrders(
+  uid,
+  onChange,
+  onError,
+  onCompleted
+) {
+  const q = query(
+    collection(db, "orders"),
+    where("uid", "==", uid)
+  );
+
+  const previousStatuses = new Map();
+  let initialSnapshotLoaded = false;
 
   return onSnapshot(
     q,
     (snap) => {
+      if (
+        initialSnapshotLoaded &&
+        typeof onCompleted === "function"
+      ) {
+        snap.docChanges().forEach((change) => {
+          if (change.type !== "modified") return;
+
+          const order = {
+            id: change.doc.id,
+            ...change.doc.data(),
+          };
+
+          const previousStatus = previousStatuses.get(order.id);
+
+          if (
+            previousStatus !== ORDER_STATUS.COMPLETED &&
+            order.status === ORDER_STATUS.COMPLETED
+          ) {
+            onCompleted(order);
+          }
+        });
+      }
+
+      // Update remembered statuses after checking transitions.
+      snap.docs.forEach((document) => {
+        previousStatuses.set(
+          document.id,
+          document.data().status
+        );
+      });
+
+      initialSnapshotLoaded = true;
+
       const orders = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
+        .map((document) => ({
+          id: document.id,
+          ...document.data(),
+        }))
         .sort(
           (a, b) =>
-            (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0)
+            (b.createdAt?.toMillis?.() ?? 0) -
+            (a.createdAt?.toMillis?.() ?? 0)
         );
 
       onChange(orders);
@@ -93,8 +146,7 @@ export function subscribeToOrders(uid, onChange, onError) {
 
 /**
  * Live notifications for this user (newest first, latest 20).
- * Notifications are created by the server (e.g. when funds land in the
- * wallet or an order status changes), never by the browser.
+ * Notifications are created by the server.
  */
 export function subscribeToNotifications(uid, onChange, onError) {
   const q = query(
@@ -106,42 +158,52 @@ export function subscribeToNotifications(uid, onChange, onError) {
   return onSnapshot(
     q,
     (snap) => {
-      onChange(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      onChange(
+        snap.docs.map((document) => ({
+          id: document.id,
+          ...document.data(),
+        }))
+      );
     },
     onError
   );
 }
 
-/** Marks the given notification ids as read in one batch. */
+/** Marks the given notification IDs as read in one batch. */
 export async function markNotificationsRead(uid, ids) {
   if (!ids.length) return;
 
   const batch = writeBatch(db);
 
   ids.forEach((id) => {
-    batch.update(doc(db, "users", uid, "notifications", id), { read: true });
+    batch.update(
+      doc(db, "users", uid, "notifications", id),
+      { read: true }
+    );
   });
 
   await batch.commit();
 }
 
-/**
- * Fetch all synced JAP services from Firestore (ordered by price).
- */
+/** Fetch all synced JAP services from Firestore, ordered by price. */
 export async function fetchJapServices() {
-  const q = query(collection(db, "services"), orderBy("retailNgnPer1k", "asc"));
+  const q = query(
+    collection(db, "services"),
+    orderBy("retailNgnPer1k", "asc")
+  );
+
   const snap = await getDocs(q);
 
-  return snap.docs.map((d) => ({
-    id: d.id,
-    ...d.data(),
+  return snap.docs.map((document) => ({
+    id: document.id,
+    ...document.data(),
   }));
 }
 
 /**
- * Charges the wallet and creates the order atomically, so a failed write can
- * never leave money deducted without an order (or the reverse).
- * Throws "INSUFFICIENT_FUNDS" if the balance does not cover the amount.
+ * Charges the wallet and creates the order atomically.
+ *
+ * Throws INSUFFICIENT_FUNDS if the balance does not cover the amount.
  */
 export async function createOrder({
   uid,
@@ -157,21 +219,27 @@ export async function createOrder({
   const userRef = doc(db, "users", uid);
   const orderRef = doc(collection(db, "orders"));
 
-  await runTransaction(db, async (tx) => {
-    const snap = await tx.get(userRef);
-    const balance = snap.exists() ? Number(snap.data().balance || 0) : 0;
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(userRef);
+
+    const balance = snap.exists()
+      ? Number(snap.data().balance || 0)
+      : 0;
 
     if (balance < amount) {
       throw new Error("INSUFFICIENT_FUNDS");
     }
 
-    tx.set(
+    transaction.set(
       userRef,
-      { balance: balance - amount, updatedAt: serverTimestamp() },
+      {
+        balance: balance - amount,
+        updatedAt: serverTimestamp(),
+      },
       { merge: true }
     );
 
-    tx.set(orderRef, {
+    transaction.set(orderRef, {
       uid,
       platformId,
       platformName,
@@ -190,21 +258,34 @@ export async function createOrder({
   return orderRef.id;
 }
 
-/** Totals for the stat row. Everything here comes from real orders. */
+/** Totals for the dashboard statistics. */
 export function summariseOrders(orders) {
   return orders.reduce(
     (acc, order) => {
       const amount = Number(order.amount || 0);
       const delivered = Number(order.delivered || 0);
 
-      if (isActiveStatus(order.status)) acc.active += 1;
-      if (order.status === ORDER_STATUS.COMPLETED) acc.completed += 1;
-      if (order.status !== ORDER_STATUS.CANCELLED) acc.spent += amount;
+      if (isActiveStatus(order.status)) {
+        acc.active += 1;
+      }
+
+      if (order.status === ORDER_STATUS.COMPLETED) {
+        acc.completed += 1;
+      }
+
+      if (order.status !== ORDER_STATUS.CANCELLED) {
+        acc.spent += amount;
+      }
 
       acc.reach += delivered;
 
       return acc;
     },
-    { active: 0, completed: 0, spent: 0, reach: 0 }
+    {
+      active: 0,
+      completed: 0,
+      spent: 0,
+      reach: 0,
+    }
   );
 }

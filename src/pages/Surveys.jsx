@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import {
   FaCheck,
-  FaStar,
+  FaPoll,
   FaTelegramPlane,
   FaUsers,
 } from "react-icons/fa";
@@ -19,63 +19,53 @@ const PACKAGES = [
   {
     id: "starter",
     name: "Starter",
-    reviews: 10,
+    responses: 40,
     days: 5,
-    price: 18000,
-    tagline: "A clean start for new products or pages.",
+    price: 25000,
+    tagline: "Quick feedback from a focused group.",
     features: [
-      "10 reviews / ratings",
+      "40 responses",
       "5-day campaign",
-      "Google Business, Play Store or Website",
-      "Basic quality check",
+      "Basic demographic targeting",
+      "Raw responses + summary",
     ],
   },
   {
     id: "growth",
     name: "Growth",
-    reviews: 25,
+    responses: 120,
     days: 7,
-    price: 38000,
-    tagline: "The most popular package for steady growth.",
+    price: 55000,
+    tagline: "The most popular choice for real insights.",
     popular: true,
     features: [
-      "25 reviews / ratings",
+      "150 responses",
       "7-day campaign",
-      "Google Business, Play Store or Website",
-      "Quality screening",
-      "Delivery summary",
+      "Audience targeting",
+      "Structured responses",
+      "Summary report",
     ],
   },
   {
     id: "professional",
     name: "Professional",
-    reviews: 50,
+    responses: 250,
     days: 14,
-    price: 65000,
-    tagline: "Stronger volume for established products.",
+    price: 95000,
+    tagline: "Larger sample for deeper research.",
     features: [
-      "50 reviews / ratings",
+      "250 responses",
       "14-day campaign",
-      "Google Business, Play Store or Website",
-      "Detailed quality checks",
+      "Advanced targeting",
+      "Detailed report",
       "Priority support",
     ],
   },
 ];
 
-const PLATFORMS = [
-  { id: "google-business", label: "Google Business" },
-  { id: "playstore", label: "Play Store" },
-  { id: "website", label: "Website / Product" },
-  { id: "other", label: "Other" },
-];
-
 const STEPS = [
-  { title: "Choose a package", text: "Pick how many reviews you need." },
-  {
-    title: "Share your link",
-    text: "Give us the Google Business, Play Store or product URL.",
-  },
+  { title: "Choose a package", text: "Pick how many responses you need." },
+  { title: "Share your survey", text: "Paste your survey link and target audience." },
   { title: "Track your order", text: "Follow progress from your Orders page." },
 ];
 
@@ -96,15 +86,15 @@ function isHttpUrl(value) {
   }
 }
 
-export default function Reviews() {
+export default function Surveys() {
   const [user, setUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [balance, setBalance] = useState(null);
 
   const [selected, setSelected] = useState(null); // package or "custom"
-  const [platform, setPlatform] = useState("google-business");
-  const [productName, setProductName] = useState("");
-  const [link, setLink] = useState("");
+  const [surveyLink, setSurveyLink] = useState("");
+  const [surveyTitle, setSurveyTitle] = useState("");
+  const [targetAudience, setTargetAudience] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
@@ -113,7 +103,7 @@ export default function Reviews() {
   const [copied, setCopied] = useState(false);
 
   // Custom enquiry fields
-  const [customReviews, setCustomReviews] = useState("");
+  const [customResponses, setCustomResponses] = useState("");
   const [customDays, setCustomDays] = useState("");
   const [customMessage, setCustomMessage] = useState("");
 
@@ -174,13 +164,13 @@ export default function Reviews() {
     [balance, selected]
   );
 
-  const linkValid = isHttpUrl(link);
+  const linkValid = isHttpUrl(surveyLink);
 
   const canSubmitPackage =
     selected &&
     selected !== "custom" &&
-    productName.trim().length >= 2 &&
-    link.trim().length > 0 &&
+    surveyTitle.trim().length >= 3 &&
+    surveyLink.trim().length > 0 &&
     linkValid &&
     balance !== null &&
     remaining >= 0 &&
@@ -188,18 +178,18 @@ export default function Reviews() {
 
   const canSubmitCustom =
     selected === "custom" &&
-    link.trim().length > 0 &&
+    surveyLink.trim().length > 0 &&
     linkValid &&
     customMessage.trim().length >= 10 &&
     !submitting;
 
   function openOrder(pkg) {
     setSelected(pkg);
-    setPlatform("google-business");
-    setProductName("");
-    setLink("");
+    setSurveyLink("");
+    setSurveyTitle("");
+    setTargetAudience("");
     setNotes("");
-    setCustomReviews("");
+    setCustomResponses("");
     setCustomDays("");
     setCustomMessage("");
     setFormError("");
@@ -220,12 +210,12 @@ export default function Reviews() {
   function buildSupportMessage(o) {
     if (o.isCustom) {
       return [
-        "Hello TryGrowth support, I need a custom Reviews & Ratings campaign.",
+        "Hello TryGrowth support, I need a custom Survey campaign.",
         "",
-        `Link: ${o.link}`,
-        o.productName ? `Product / Page: ${o.productName}` : null,
-        o.platform ? `Platform: ${o.platform}` : null,
-        o.customReviews ? `Preferred reviews: ${o.customReviews}` : null,
+        `Survey link: ${o.surveyLink}`,
+        o.surveyTitle ? `Survey title: ${o.surveyTitle}` : null,
+        o.targetAudience ? `Target audience: ${o.targetAudience}` : null,
+        o.customResponses ? `Preferred responses: ${o.customResponses}` : null,
         o.customDays ? `Preferred duration: ${o.customDays}` : null,
         "",
         "What I need:",
@@ -237,14 +227,14 @@ export default function Reviews() {
     }
 
     return [
-      "Hello TryGrowth support, I just placed a Reviews & Ratings order.",
+      "Hello TryGrowth support, I just placed a Survey order.",
       "",
       `Order ID: ${o.orderId}`,
-      `Package: ${o.packageName} (${o.reviews} reviews, ${o.days} days)`,
+      `Package: ${o.packageName} (${o.responses} responses, ${o.days} days)`,
       `Amount paid: ${formatCurrency(o.price)}`,
-      `Product / Page: ${o.productName}`,
-      `Platform: ${o.platform}`,
-      `Link: ${o.link}`,
+      `Survey title: ${o.surveyTitle}`,
+      `Survey link: ${o.surveyLink}`,
+      o.targetAudience ? `Target audience: ${o.targetAudience}` : null,
       o.notes ? `Notes: ${o.notes}` : null,
       o.email ? `Account email: ${o.email}` : null,
     ]
@@ -283,21 +273,21 @@ export default function Reviews() {
     try {
       const orderId = await createServiceOrder({
         uid: user.uid,
-        category: "reviews",
-        platformId: "reviews",
-        platformName: "Reviews & Ratings",
-        serviceId: `reviews-${selected.id}`,
-        serviceName: `Reviews · ${selected.name} (${selected.reviews} reviews, ${selected.days} days)`,
-        link: link.trim(),
-        quantity: selected.reviews,
-        unit: "reviews",
+        category: "surveys",
+        platformId: "surveys",
+        platformName: "Surveys",
+        serviceId: `surveys-${selected.id}`,
+        serviceName: `Survey · ${selected.name} (${selected.responses} responses, ${selected.days} days)`,
+        link: surveyLink.trim(),
+        quantity: selected.responses,
+        unit: "responses",
         amount: selected.price,
         details: {
           packageId: selected.id,
-          reviews: selected.reviews,
+          responses: selected.responses,
           durationDays: selected.days,
-          platform,
-          productName: productName.trim(),
+          surveyTitle: surveyTitle.trim(),
+          targetAudience: targetAudience.trim(),
           notes: notes.trim(),
         },
       });
@@ -305,12 +295,12 @@ export default function Reviews() {
       setPlacedOrder({
         orderId,
         packageName: selected.name,
-        reviews: selected.reviews,
+        responses: selected.responses,
         days: selected.days,
         price: selected.price,
-        productName: productName.trim(),
-        platform: PLATFORMS.find((p) => p.id === platform)?.label || platform,
-        link: link.trim(),
+        surveyTitle: surveyTitle.trim(),
+        surveyLink: surveyLink.trim(),
+        targetAudience: targetAudience.trim(),
         notes: notes.trim(),
         email: user.email || "",
         isCustom: false,
@@ -339,10 +329,10 @@ export default function Reviews() {
 
     const payload = {
       isCustom: true,
-      link: link.trim(),
-      productName: productName.trim(),
-      platform: PLATFORMS.find((p) => p.id === platform)?.label || platform,
-      customReviews: customReviews.trim(),
+      surveyLink: surveyLink.trim(),
+      surveyTitle: surveyTitle.trim(),
+      targetAudience: targetAudience.trim(),
+      customResponses: customResponses.trim(),
       customDays: customDays.trim(),
       customMessage: customMessage.trim(),
       email: user.email || "",
@@ -361,7 +351,7 @@ export default function Reviews() {
             className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-gray-200"
             style={{ borderTopColor: AIRBNB_RED }}
           />
-          <p className="mt-3 text-sm text-gray-500">Opening reviews…</p>
+          <p className="mt-3 text-sm text-gray-500">Opening surveys…</p>
         </div>
       </div>
     );
@@ -405,45 +395,19 @@ export default function Reviews() {
             className="flex h-12 w-12 items-center justify-center rounded-2xl"
             style={{ backgroundColor: "#FFF0F2", color: AIRBNB_RED }}
           >
-            <FaStar className="text-xl" aria-hidden="true" />
+            <FaPoll className="text-xl" aria-hidden="true" />
           </span>
 
           <h1 className="mt-5 text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Reviews & Ratings
+            Surveys & Research
           </h1>
 
           <p className="mt-3 leading-7 text-gray-600">
-            Get real reviews for your <strong>Google Business</strong>,{" "}
-            <strong>Play Store app</strong>, or{" "}
-            <strong>website / product</strong>. Choose a package, share your
-            link, and track the order from your account.
+            Reach real people with your survey. Pick a package, share your
+            survey link and target audience, then track the campaign from your
+            account.
           </p>
         </header>
-
-        {/* SUPPORTED PLATFORMS */}
-        <div className="flex flex-wrap gap-3">
-          {[
-            { label: "Google Business", desc: "Maps & Business Profile" },
-            { label: "Play Store", desc: "Android app ratings" },
-            { label: "Website / Product", desc: "Product or landing page" },
-          ].map((item) => (
-            <div
-              key={item.label}
-              className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3"
-            >
-              <span
-                className="flex h-9 w-9 items-center justify-center rounded-xl"
-                style={{ backgroundColor: "#FFF0F2", color: AIRBNB_RED }}
-              >
-                <FaStar className="text-sm" />
-              </span>
-              <div>
-                <p className="text-sm font-bold text-gray-900">{item.label}</p>
-                <p className="text-xs text-gray-500">{item.desc}</p>
-              </div>
-            </div>
-          ))}
-        </div>
 
         {/* PACKAGES */}
         <section aria-labelledby="packages-title">
@@ -516,8 +480,8 @@ export default function Reviews() {
             <div className="relative flex flex-col rounded-3xl border border-dashed border-gray-300 bg-white p-6 shadow-sm">
               <h3 className="text-lg font-extrabold">Custom</h3>
               <p className="mt-1 text-sm text-gray-500">
-                Need more reviews, a specific platform, or a longer campaign?
-                Tell us exactly what you need.
+                Need more responses, a specific audience, or a longer campaign?
+                Tell us what you need.
               </p>
 
               <div className="mt-6 flex flex-1 items-center justify-center">
@@ -620,19 +584,13 @@ export default function Reviews() {
                       </p>
                       <p>
                         <span className="font-semibold text-gray-800">
-                          Product:
+                          Survey:
                         </span>{" "}
-                        {placedOrder.productName}
-                      </p>
-                      <p>
-                        <span className="font-semibold text-gray-800">
-                          Platform:
-                        </span>{" "}
-                        {placedOrder.platform}
+                        {placedOrder.surveyTitle}
                       </p>
                       <p className="truncate">
                         <span className="font-semibold text-gray-800">Link:</span>{" "}
-                        {placedOrder.link}
+                        {placedOrder.surveyLink}
                       </p>
                     </div>
 
@@ -698,7 +656,7 @@ export default function Reviews() {
                 <div className="flex items-start justify-between gap-4 border-b border-gray-100 px-6 py-5">
                   <div>
                     <h2 id="order-title" className="text-xl font-extrabold">
-                      Custom reviews campaign
+                      Custom survey campaign
                     </h2>
                     <p className="mt-1 text-sm text-gray-500">
                       Tell us what you need and we’ll reply with a quote.
@@ -714,54 +672,20 @@ export default function Reviews() {
                 </div>
 
                 <div className="space-y-5 p-6">
-                  <div>
-                    <span className="mb-2 block text-sm font-semibold text-gray-700">
-                      Where do you need reviews?
-                    </span>
-                    <div className="grid grid-cols-2 gap-2">
-                      {PLATFORMS.map((p) => {
-                        const active = platform === p.id;
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => setPlatform(p.id)}
-                            className={`rounded-xl border px-3 py-3 text-sm font-semibold ${
-                              active
-                                ? ""
-                                : "border-gray-200 hover:bg-gray-50"
-                            }`}
-                            style={
-                              active
-                                ? {
-                                    borderColor: AIRBNB_RED,
-                                    backgroundColor: "#FFF0F2",
-                                    color: AIRBNB_RED,
-                                  }
-                                : undefined
-                            }
-                          >
-                            {p.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
                   <label className="block">
                     <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-                      Product or page link
+                      Survey link
                     </span>
                     <input
                       type="url"
-                      value={link}
-                      onChange={(e) => setLink(e.target.value)}
-                      placeholder="https://…"
+                      value={surveyLink}
+                      onChange={(e) => setSurveyLink(e.target.value)}
+                      placeholder="https://forms.gle/… or your survey URL"
                       className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-gray-400 focus:ring-4"
                     />
                   </label>
 
-                  {link.trim() && !linkValid && (
+                  {surveyLink.trim() && !linkValid && (
                     <p className="-mt-2 text-xs font-semibold text-red-600">
                       Paste the full link, starting with https://
                     </p>
@@ -769,14 +693,28 @@ export default function Reviews() {
 
                   <label className="block">
                     <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-                      Product / Page name{" "}
+                      Survey title{" "}
                       <span className="font-normal text-gray-400">(optional)</span>
                     </span>
                     <input
                       type="text"
-                      value={productName}
-                      onChange={(e) => setProductName(e.target.value)}
-                      placeholder="e.g. TryGrowth App or your business name"
+                      value={surveyTitle}
+                      onChange={(e) => setSurveyTitle(e.target.value)}
+                      placeholder="e.g. Customer satisfaction study"
+                      className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-semibold text-gray-700">
+                      Target audience{" "}
+                      <span className="font-normal text-gray-400">(optional)</span>
+                    </span>
+                    <input
+                      type="text"
+                      value={targetAudience}
+                      onChange={(e) => setTargetAudience(e.target.value)}
+                      placeholder="e.g. Young professionals in Lagos, ages 22-35"
                       className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none"
                     />
                   </label>
@@ -784,13 +722,13 @@ export default function Reviews() {
                   <div className="grid grid-cols-2 gap-3">
                     <label className="block">
                       <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-                        Preferred reviews
+                        Preferred responses
                       </span>
                       <input
                         type="text"
-                        value={customReviews}
-                        onChange={(e) => setCustomReviews(e.target.value)}
-                        placeholder="e.g. 100"
+                        value={customResponses}
+                        onChange={(e) => setCustomResponses(e.target.value)}
+                        placeholder="e.g. 500"
                         className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none"
                       />
                     </label>
@@ -817,7 +755,7 @@ export default function Reviews() {
                       onChange={(e) => setCustomMessage(e.target.value)}
                       maxLength={800}
                       rows={4}
-                      placeholder="Describe the tone, rating preference, any special instructions…"
+                      placeholder="Describe the research goals, any screening criteria, etc."
                       className="w-full resize-none rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none"
                     />
                   </label>
@@ -854,7 +792,7 @@ export default function Reviews() {
                       {selected.name} package
                     </h2>
                     <p className="mt-1 text-sm text-gray-500">
-                      {selected.reviews} reviews · {selected.days} days ·{" "}
+                      {selected.responses} responses · {selected.days} days ·{" "}
                       {formatCurrency(selected.price)}
                     </p>
                   </div>
@@ -868,73 +806,52 @@ export default function Reviews() {
                 </div>
 
                 <div className="space-y-5 p-6">
-                  {/* PLATFORM */}
-                  <div>
-                    <span className="mb-2 block text-sm font-semibold text-gray-700">
-                      Where do you need reviews?
-                    </span>
-                    <div className="grid grid-cols-2 gap-2">
-                      {PLATFORMS.map((p) => {
-                        const active = platform === p.id;
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => setPlatform(p.id)}
-                            className={`rounded-xl border px-3 py-3 text-sm font-semibold ${
-                              active
-                                ? ""
-                                : "border-gray-200 hover:bg-gray-50"
-                            }`}
-                            style={
-                              active
-                                ? {
-                                    borderColor: AIRBNB_RED,
-                                    backgroundColor: "#FFF0F2",
-                                    color: AIRBNB_RED,
-                                  }
-                                : undefined
-                            }
-                          >
-                            {p.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
                   <label className="block">
                     <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-                      Product / Page name
+                      Survey title
                     </span>
                     <input
                       type="text"
-                      value={productName}
-                      onChange={(e) => setProductName(e.target.value)}
-                      maxLength={80}
-                      placeholder="e.g. TryGrowth App or your business name"
+                      value={surveyTitle}
+                      onChange={(e) => setSurveyTitle(e.target.value)}
+                      maxLength={100}
+                      placeholder="e.g. Customer satisfaction study"
                       className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-gray-400 focus:ring-4"
                     />
                   </label>
 
                   <label className="block">
                     <span className="mb-1.5 block text-sm font-semibold text-gray-700">
-                      Product or page link
+                      Survey link
                     </span>
                     <input
                       type="url"
-                      value={link}
-                      onChange={(e) => setLink(e.target.value)}
-                      placeholder="https://…"
+                      value={surveyLink}
+                      onChange={(e) => setSurveyLink(e.target.value)}
+                      placeholder="https://forms.gle/… or your survey URL"
                       className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-gray-400 focus:ring-4"
                     />
                   </label>
 
-                  {link.trim() && !linkValid && (
+                  {surveyLink.trim() && !linkValid && (
                     <p className="-mt-2 text-xs font-semibold text-red-600">
                       Paste the full link, starting with https://
                     </p>
                   )}
+
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-semibold text-gray-700">
+                      Target audience{" "}
+                      <span className="font-normal text-gray-400">(optional)</span>
+                    </span>
+                    <input
+                      type="text"
+                      value={targetAudience}
+                      onChange={(e) => setTargetAudience(e.target.value)}
+                      placeholder="e.g. Young professionals in Lagos, ages 22-35"
+                      className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none"
+                    />
+                  </label>
 
                   <label className="block">
                     <span className="mb-1.5 block text-sm font-semibold text-gray-700">
@@ -946,7 +863,7 @@ export default function Reviews() {
                       onChange={(e) => setNotes(e.target.value)}
                       maxLength={500}
                       rows={3}
-                      placeholder="Preferred tone, rating focus, or any special instructions"
+                      placeholder="Any screening criteria or special instructions"
                       className="w-full resize-none rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none"
                     />
                   </label>
